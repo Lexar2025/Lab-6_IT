@@ -121,21 +121,49 @@ const onSubmit = (data: FormData) => {
 
 ---
 
+### Server Action для инвалидации кэша (`app/posts/actions.ts`)
+
+```ts
+"use server";
+
+import { revalidatePath } from "next/cache";
+
+export async function revalidatePostsPage() {
+  revalidatePath("/posts");
+}
+```
+
+Директива `"use server"` в начале файла — это маркер для Next.js: все функции в этом файле являются **Server Actions**. Они выполняются исключительно на сервере, даже если их вызывают из клиентских компонентов.
+
+`revalidatePath("/posts")` помечает маршрут `/posts` как устаревший в кэше Next.js. После этого следующий запрос к `/posts` не будет отдан из кэша — Next.js выполнит рендер заново.
+
+---
+
 ### Страница постов (`app/posts/page.tsx`)
 
 ```tsx
-"use client";
+import { revalidatePostsPage } from "./actions";
 
-const [date, setDate] = useState<string>("");
-
-useEffect(() => {
-  setDate(new Date().toISOString());
-}, []);  // пустой массив — выполняется один раз при монтировании компонента
+const PostsPage = async () => {
+  await revalidatePostsPage(); // инвалидируем кэш этой страницы
+  const date = new Date().toISOString();
+  ...
+};
 ```
 
-**Почему не серверный компонент с `const date = new Date()`?**
+Это **Server Component** (нет `"use client"`). Компонент стал `async` — это необходимо, чтобы использовать `await` для вызова Server Action.
 
-Если написать это как Server Component, Next.js закэширует результат. При нажатии кнопки «Назад» браузер покажет закэшированную страницу со старой датой. Client Component с `useEffect` монтируется заново при каждом посещении, поэтому дата всегда актуальная.
+**Как это работает:**
+
+1. Пользователь открывает `/posts`
+2. Server Component рендерится на сервере, вызывает `revalidatePostsPage()`
+3. `revalidatePath("/posts")` сбрасывает кэш этого маршрута
+4. Дата вычисляется в текущем рендере — всегда свежая
+5. При следующем посещении (в т.ч. через кнопку «Назад») кэш уже помечен как устаревший → Next.js делает новый серверный рендер
+
+**Разделение ответственности:**
+
+Логика инвалидации вынесена в отдельный файл `actions.ts`. Страница (`page.tsx`) не знает деталей кэширования — она просто вызывает `revalidatePostsPage()`. Это делает код масштабируемым: ту же функцию можно вызвать и из формы создания поста (`/posts/create`) после успешной отправки.
 
 ---
 

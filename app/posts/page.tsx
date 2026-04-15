@@ -1,15 +1,13 @@
-"use client";
-
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { revalidatePostsPage } from "./actions";
 
-const PostsPage = () => {
-  // Используем useState + useEffect чтобы дата обновлялась при возврате через кнопку «Назад»
-  const [date, setDate] = useState<string>("");
+const PostsPage = async () => {
+  // Вызываем Server Action — она инвалидирует кэш /posts через revalidatePath.
+  // Это гарантирует: каждый раз когда мы рендерим эту страницу,
+  // Next.js знает что кэш устарел и при следующем запросе пересчитает её заново.
+  await revalidatePostsPage();
 
-  useEffect(() => {
-    setDate(new Date().toISOString());
-  }, []);
+  const date = new Date().toISOString();
 
   return (
     <div className="min-h-screen flex flex-col items-center justify-center gap-6 p-8">
