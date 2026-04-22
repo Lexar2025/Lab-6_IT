@@ -5,6 +5,7 @@ import { yupResolver } from "@hookform/resolvers/yup";
 import * as yup from "yup";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { revalidatePostsPage } from "../actions";
 
 const schema = yup
   .object({
@@ -41,7 +42,7 @@ export default function CreatePostPage() {
     const result = await response.json();
     console.log("Created post:", result);
 
-    router.push("/posts");
+    revalidatePostsPage(); // Инвалидируем кэш страницы /posts
   };
 
   return (
